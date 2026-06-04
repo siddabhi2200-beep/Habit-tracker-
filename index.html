@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>My Habit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0F1A14;
+    --card: #172210;
+    --card2: #1C2B16;
+    --green: #4ADE80;
+    --green-dim: #22C55E;
+    --green-glow: rgba(74,222,128,0.15);
+    --green-muted: #166534;
+    --text: #F0FDF4;
+    --text-dim: #86EFAC;
+    --text-muted: #4ADE8066;
+    --amber: #FCD34D;
+    --red: #F87171;
+    --border: rgba(74,222,128,0.12);
+    --radius: 16px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(74,222,128,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(74,222,128,0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events:none;
+    z-index:0;
+  }
+
+  .wrap { position:relative; z-index:1; max-width:480px; margin:0 auto; padding:20px 16px 100px; }
+
+  /* Header */
+  .header { text-align:center; padding: 24px 0 20px; }
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    color: var(--text);
+    letter-spacing: -0.5px;
+  }
+  .header h1 span { color: var(--green); }
+  .header p { font-size:13px; color: var(--text-dim); margin-top:4px; font-weight:300; }
+
+  /* Date nav */
+  .date-nav {
+    display:flex; align-items:center; justify-content:space-between;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 16px; margin-bottom:16px;
+  }
+  .date-nav button {
+    background:none; border:none; color: var(--green); font-size:20px; cursor:pointer;
+    width:32px; height:32px; display:flex; align-items:center; justify-content:center;
+    border-radius:8px; transition: background 0.2s;
+  }
+  .date-nav button:active { background: var(--green-glow); }
+  .date-info { text-align:center; }
+  .date-info .day-name { font-size:18px; font-weight:600; color: var(--text); }
+  .date-info .date-str { font-size:12px; color: var(--text-dim); margin-top:2px; }
+
+  /* Progress ring */
+  .progress-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding:20px; margin-bottom:16px;
+    display:flex; align-items:center; gap:20px;
+  }
+  .ring-wrap { position:relative; width:80px; height:80px; flex-shrink:0; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-bg { fill:none; stroke: var(--green-muted); stroke-width:6; }
+  .ring-fill { fill:none; stroke: var(--green); stroke-width:6; stroke-linecap:round;
+    transition: stroke-dashoffset 0.6s cubic-bezier(.4,0,.2,1); }
+  .ring-text {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+  }
+  .ring-text .count { font-size:20px; font-weight:700; color:var(--green); line-height:1; }
+  .ring-text .total { font-size:10px; color:var(--text-dim); }
+  .progress-info h3 { font-size:16px; font-weight:600; }
+  .progress-info p { font-size:12px; color:var(--text-dim); margin-top:4px; font-weight:300; line-height:1.5; }
+  .streak-badge {
+    display:inline-flex; align-items:center; gap:4px;
+    background: rgba(252,211,77,0.12); border:1px solid rgba(252,211,77,0.3);
+    color:var(--amber); font-size:11px; font-weight:600;
+    padding:3px 10px; border-radius:20px; margin-top:8px;
+  }
+
+  /* Day strip */
+  .day-strip {
+    display:flex; gap:6px; margin-bottom:20px; overflow-x:auto;
+    padding-bottom:4px; scrollbar-width:none;
+  }
+  .day-strip::-webkit-scrollbar { display:none; }
+  .day-chip {
+    flex-shrink:0; width:44px; height:56px;
+    background: var(--card); border:1px solid var(--border);
+    border-radius:12px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:3px;
+    cursor:pointer; transition: all 0.2s;
+  }
+  .day-chip.active {
+    background: var(--green-glow); border-color: var(--green);
+  }
+  .day-chip .d-name { font-size:10px; color:var(--text-dim); font-weight:500; }
+  .day-chip .d-num { font-size:15px; font-weight:700; color:var(--text); }
+  .day-chip.active .d-name, .day-chip.active .d-num { color:var(--green); }
+  .day-chip .d-dot { width:5px; height:5px; border-radius:50%; background:var(--border); }
+  .day-chip.has-data .d-dot { background:var(--green-dim); }
+
+  /* Section label */
+  .section-label {
+    font-size:11px; font-weight:600; letter-spacing:1.5px;
+    color:var(--text-dim); text-transform:uppercase;
+    margin: 20px 0 10px; padding-left:4px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-label::after {
+    content:''; flex:1; height:1px; background:var(--border);
+  }
+
+  /* Habit item */
+  .habit-item {
+    background: var(--card); border:1px solid var(--border);
+    border-radius: var(--radius); padding:14px 16px;
+    margin-bottom:8px; display:flex; align-items:center; gap:14px;
+    cursor:pointer; transition: all 0.2s; user-select:none;
+    -webkit-user-select:none;
+  }
+  .habit-item:active { transform:scale(0.98); }
+  .habit-item.done {
+    background: var(--green-glow); border-color: rgba(74,222,128,0.3);
+  }
+  .habit-emoji { font-size:22px; width:32px; text-align:center; flex-shrink:0; }
+  .habit-info { flex:1; min-width:0; }
+  .habit-name { font-size:14px; font-weight:500; color:var(--text); }
+  .habit-time { font-size:11px; color:var(--text-dim); margin-top:2px; font-weight:300; }
+  .habit-item.done .habit-name { color:var(--green); }
+  .check-circle {
+    width:26px; height:26px; border-radius:50%;
+    border:2px solid var(--border); flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    transition: all 0.25s cubic-bezier(.4,0,.2,1);
+    background: transparent;
+  }
+  .habit-item.done .check-circle {
+    background: var(--green); border-color:var(--green);
+  }
+  .check-circle svg { opacity:0; transition: opacity 0.2s; }
+  .habit-item.done .check-circle svg { opacity:1; }
+
+  /* Bottom tab bar */
+  .tab-bar {
+    position:fixed; bottom:0; left:0; right:0;
+    background: rgba(15,26,20,0.95); backdrop-filter:blur(12px);
+    border-top:1px solid var(--border);
+    display:flex; padding:8px 0 20px; z-index:10;
+  }
+  .tab-btn {
+    flex:1; display:flex; flex-direction:column; align-items:center;
+    gap:3px; background:none; border:none; cursor:pointer;
+    color:var(--text-dim); font-size:10px; font-family:'DM Sans',sans-serif;
+    font-weight:500; padding:6px 0; transition:color 0.2s;
+  }
+  .tab-btn.active { color:var(--green); }
+  .tab-btn svg { width:20px; height:20px; }
+
+  /* Stats view */
+  .stats-view { display:none; }
+  .stats-view.visible { display:block; }
+  .habits-view.hidden { display:none; }
+
+  .stat-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:18px; margin-bottom:12px;
+  }
+  .stat-card h3 { font-size:13px; color:var(--text-dim); font-weight:500; margin-bottom:12px; letter-spacing:0.5px; }
+
+  .week-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .week-cell { aspect-ratio:1; border-radius:8px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:2px; font-size:9px; }
+  .week-cell .wc-day { color:var(--text-dim); font-weight:500; }
+  .week-cell .wc-num { font-weight:700; font-size:13px; }
+
+  .top-habits { display:flex; flex-direction:column; gap:8px; }
+  .top-habit-row { display:flex; align-items:center; gap:10px; }
+  .top-habit-row .th-emoji { font-size:18px; }
+  .top-habit-row .th-info { flex:1; }
+  .top-habit-row .th-name { font-size:13px; font-weight:500; }
+  .th-bar-wrap { height:4px; background:var(--green-muted); border-radius:2px; margin-top:4px; }
+  .th-bar { height:100%; background:var(--green); border-radius:2px; transition:width 0.5s; }
+  .top-habit-row .th-pct { font-size:12px; color:var(--green); font-weight:600; min-width:32px; text-align:right; }
+
+  /* Toast */
+  .toast {
+    position:fixed; bottom:90px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--green); color:#0F1A14; font-size:13px; font-weight:600;
+    padding:10px 20px; border-radius:30px; opacity:0;
+    transition: all 0.3s; pointer-events:none; white-space:nowrap; z-index:20;
+  }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* Motivational quote */
+  .quote-card {
+    background: linear-gradient(135deg, rgba(74,222,128,0.08), rgba(74,222,128,0.03));
+    border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px; margin-bottom:16px; text-align:center;
+  }
+  .quote-card p { font-size:13px; color:var(--text-dim); font-style:italic; line-height:1.6; }
+  .quote-card span { display:block; font-size:11px; color:var(--text-muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>My <span>Habits</span></h1>
+    <p>Small steps. Big changes. 🌱</p>
+  </div>
+
+  <!-- Date Navigation -->
+  <div class="date-nav">
+    <button onclick="changeDay(-1)">‹</button>
+    <div class="date-info">
+      <div class="day-name" id="dayName">Today</div>
+      <div class="date-str" id="dateStr"></div>
+    </div>
+    <button onclick="changeDay(1)">›</button>
+  </div>
+
+  <!-- Progress Ring -->
+  <div class="progress-card">
+    <div class="ring-wrap">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle class="ring-bg" cx="40" cy="40" r="34"/>
+        <circle class="ring-fill" id="ringFill" cx="40" cy="40" r="34"
+          stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+      </svg>
+      <div class="ring-text">
+        <span class="count" id="doneCount">0</span>
+        <span class="total" id="totalCount">/ 0</span>
+      </div>
+    </div>
+    <div class="progress-info">
+      <h3 id="progressTitle">Let's get started!</h3>
+      <p id="progressSub">Tap a habit to mark it done.</p>
+      <div class="streak-badge">🔥 <span id="streakCount">0</span> day streak</div>
+    </div>
+  </div>
+
+  <!-- Day Strip -->
+  <div class="day-strip" id="dayStrip"></div>
+
+  <!-- Quote -->
+  <div class="quote-card" id="quoteCard">
+    <p id="quoteText"></p>
+    <span id="quoteAuthor"></span>
+  </div>
+
+  <!-- Habits View -->
+  <div class="habits-view" id="habitsView"></div>
+
+  <!-- Stats View -->
+  <div class="stats-view" id="statsView">
+    <div class="stat-card">
+      <h3>THIS WEEK</h3>
+      <div class="week-grid" id="weekGrid"></div>
+    </div>
+    <div class="stat-card">
+      <h3>TOP HABITS (last 7 days)</h3>
+      <div class="top-habits" id="topHabits"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+  <button class="tab-btn active" id="tabToday" onclick="switchTab('today')">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    Today
+  </button>
+  <button class="tab-btn" id="tabStats" onclick="switchTab('stats')">
+    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    Stats
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const HABITS = [
+  { id:'h1',  emoji:'🌱', name:'Water plants (morning)', time:'6:30 AM', section:'🌅 Morning' },
+  { id:'h2',  emoji:'🪥', name:'Brush teeth', time:'6:30 AM', section:'🌅 Morning' },
+  { id:'h3',  emoji:'🧘', name:'Meditation', time:'7:15 AM', section:'🌅 Morning' },
+  { id:'h4',  emoji:'💪', name:'Exercise / Workout', time:'7:25 AM', section:'🌅 Morning' },
+  { id:'h5',  emoji:'🚿', name:'Bath + freshen up', time:'7:55 AM', section:'🌅 Morning' },
+  { id:'h6',  emoji:'🧴', name:'Morning Skincare + Haircare', time:'8:20 AM', section:'🌅 Morning' },
+  { id:'h7',  emoji:'📖', name:'Psychology Reading', time:'9:05 AM', section:'🎯 Skill Block' },
+  { id:'h8',  emoji:'🎯', name:'Skill Learning (Block 1)', time:'9:25 AM', section:'🎯 Skill Block' },
+  { id:'h9',  emoji:'🎯', name:'Skill Learning (Block 2)', time:'10:20 AM', section:'🎯 Skill Block' },
+  { id:'h10', emoji:'🗣️', name:'Speaking Practice', time:'11:15 AM', section:'🎯 Skill Block' },
+  { id:'h11', emoji:'🍳', name:'Meal Prep', time:'1:25 PM', section:'🍽️ Afternoon' },
+  { id:'h12', emoji:'📋', name:'Tuition Prep', time:'3:00 PM', section:'🌆 Evening' },
+  { id:'h13', emoji:'🌱', name:'Water plants (evening)', time:'4:20 PM', section:'🌆 Evening' },
+  { id:'h14', emoji:'👨‍🏫', name:'Teaching (Tuition)', time:'5:00 PM', section:'🏫 Tuition' },
+  { id:'h15', emoji:'🎬', name:'Content Creation', time:'2:00 PM', section:'🍽️ Afternoon' },
+  { id:'h16', emoji:'⭐', name:'Reflect on Teaching', time:'7:40 PM', section:'🌙 Night' },
+  { id:'h17', emoji:'✍️', name:'Journaling', time:'8:15 PM', section:'🌙 Night' },
+  { id:'h18', emoji:'🧴', name:'Night Skincare + Haircare', time:'8:50 PM', section:'🌙 Night' },
+  { id:'h19', emoji:'🧘', name:'Night Meditation', time:'9:30 PM', section:'🌙 Night' },
+  { id:'h20', emoji:'😴', name:'Sleep by 10 PM', time:'10:00 PM', section:'🌙 Night' },
+];
+
+const QUOTES = [
+  { text:"We are what we repeatedly do. Excellence, then, is not an act, but a habit.", author:"— Aristotle" },
+  { text:"Small daily improvements are the key to staggering long-term results.", author:"— Unknown" },
+  { text:"You don't rise to the level of your goals. You fall to the level of your systems.", author:"— James Clear" },
+  { text:"Motivation gets you going, but habit keeps you growing.", author:"— John C. Maxwell" },
+  { text:"The secret of your future is hidden in your daily routine.", author:"— Mike Murdock" },
+  { text:"An investment in knowledge pays the best interest.", author:"— Benjamin Franklin" },
+  { text:"The more that you read, the more things you will know.", author:"— Dr. Seuss" },
+];
+
+// State
+let data = {};
+let currentDate = new Date();
+let activeTab = 'today';
+
+function dateKey(d) {
+  return d.toISOString().split('T')[0];
+}
+
+function loadData() {
+  try { data = JSON.parse(localStorage.getItem('habitData') || '{}'); } catch(e) { data = {}; }
+}
+function saveData() {
+  try { localStorage.setItem('habitData', JSON.stringify(data)); } catch(e) {}
+}
+
+function getDayData(d) {
+  const k = dateKey(d);
+  if (!data[k]) data[k] = {};
+  return data[k];
+}
+
+function toggleHabit(id) {
+  const d = getDayData(currentDate);
+  d[id] = !d[id];
+  saveData();
+  render();
+  showToast(d[id] ? '✅ Habit done!' : '↩️ Unmarked');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function changeDay(delta) {
+  const d = new Date(currentDate);
+  d.setDate(d.getDate() + delta);
+  currentDate = d;
+  render();
+}
+
+function calcStreak() {
+  let streak = 0;
+  let d = new Date();
+  const today = dateKey(d);
+  // check if today is started — if not, start from yesterday
+  const todayData = data[today] || {};
+  const todayDone = Object.values(todayData).filter(Boolean).length;
+  if (todayDone === 0) d.setDate(d.getDate() - 1);
+  while (true) {
+    const k = dateKey(d);
+    const dd = data[k] || {};
+    const done = Object.values(dd).filter(Boolean).length;
+    if (done > 0) { streak++; d.setDate(d.getDate()-1); }
+    else break;
+    if (streak > 365) break;
+  }
+  return streak;
+}
+
+function render() {
+  renderHeader();
+  renderDayStrip();
+  renderProgress();
+  renderHabits();
+  renderQuote();
+  if (activeTab === 'stats') renderStats();
+}
+
+function renderHeader() {
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const today = new Date();
+  const isToday = dateKey(currentDate) === dateKey(today);
+  document.getElementById('dayName').textContent = isToday ? 'Today' : days[currentDate.getDay()];
+  document.getElementById('dateStr').textContent =
+    `${days[currentDate.getDay()]}, ${currentDate.getDate()} ${months[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
+}
+
+function renderDayStrip() {
+  const strip = document.getElementById('dayStrip');
+  strip.innerHTML = '';
+  const days = ['S','M','T','W','T','F','S'];
+  const today = new Date();
+  // show 14 days centered around today
+  for (let i = -6; i <= 7; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const k = dateKey(d);
+    const dd = data[k] || {};
+    const hasDone = Object.values(dd).some(Boolean);
+    const isActive = dateKey(d) === dateKey(currentDate);
+    const chip = document.createElement('div');
+    chip.className = `day-chip${isActive?' active':''}${hasDone?' has-data':''}`;
+    chip.innerHTML = `<span class="d-name">${days[d.getDay()]}</span><span class="d-num">${d.getDate()}</span><span class="d-dot"></span>`;
+    chip.onclick = () => { currentDate = d; render(); };
+    strip.appendChild(chip);
+    if (isActive) setTimeout(() => chip.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'}), 50);
+  }
+}
+
+function renderProgress() {
+  const d = getDayData(currentDate);
+  const done = Object.values(d).filter(Boolean).length;
+  const total = HABITS.length;
+  const pct = total ? done/total : 0;
+  const circ = 213.6;
+  document.getElementById('ringFill').style.strokeDashoffset = circ - circ*pct;
+  document.getElementById('doneCount').textContent = done;
+  document.getElementById('totalCount').textContent = `/ ${total}`;
+  document.getElementById('streakCount').textContent = calcStreak();
+  const titles = [
+    [0,    "Let's get started!", "Tap a habit to mark it done."],
+    [0.25, "Good start! 🌱",     "Keep the momentum going!"],
+    [0.5,  "Halfway there! 💪",  "You're doing great today."],
+    [0.75, "Almost there! 🔥",   "Just a few more to go!"],
+    [0.99, "So close! ⚡",        "One last push!"],
+    [1.0,  "Perfect day! 🎉",    "You crushed every single habit!"],
+  ];
+  let title = titles[0];
+  for (const t of titles) { if (pct >= t[0]) title = t; }
+  document.getElementById('progressTitle').textContent = title[1];
+  document.getElementById('progressSub').textContent = title[2];
+}
+
+function renderHabits() {
+  const view = document.getElementById('habitsView');
+  const d = getDayData(currentDate);
+  // Group by section
+  const sections = {};
+  for (const h of HABITS) {
+    if (!sections[h.section]) sections[h.section] = [];
+    sections[h.section].push(h);
+  }
+  view.innerHTML = '';
+  for (const [sec, habits] of Object.entries(sections)) {
+    const label = document.createElement('div');
+    label.className = 'section-label';
+    label.textContent = sec;
+    view.appendChild(label);
+    for (const h of habits) {
+      const done = !!d[h.id];
+      const item = document.createElement('div');
+      item.className = `habit-item${done?' done':''}`;
+      item.innerHTML = `
+        <span class="habit-emoji">${h.emoji}</span>
+        <div class="habit-info">
+          <div class="habit-name">${h.name}</div>
+          <div class="habit-time">${h.time}</div>
+        </div>
+        <div class="check-circle">
+          <svg width="14" height="14" fill="none" stroke="#0F1A14" stroke-width="2.5" viewBox="0 0 24 24">
+            <path d="M5 13l4 4L19 7"/>
+          </svg>
+        </div>`;
+      item.onclick = () => toggleHabit(h.id);
+      view.appendChild(item);
+    }
+  }
+}
+
+function renderQuote() {
+  const q = QUOTES[new Date().getDay() % QUOTES.length];
+  document.getElementById('quoteText').textContent = `"${q.text}"`;
+  document.getElementById('quoteAuthor').textContent = q.author;
+}
+
+function renderStats() {
+  // Week grid
+  const grid = document.getElementById('weekGrid');
+  grid.innerHTML = '';
+  const days = ['S','M','T','W','T','F','S'];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const k = dateKey(d);
+    const dd = data[k] || {};
+    const done = Object.values(dd).filter(Boolean).length;
+    const pct = HABITS.length ? done/HABITS.length : 0;
+    const alpha = Math.max(0.1, pct);
+    const isToday = k === dateKey(today);
+    const cell = document.createElement('div');
+    cell.className = 'week-cell';
+    cell.style.background = `rgba(74,222,128,${alpha * 0.6})`;
+    cell.style.border = isToday ? '1px solid var(--green)' : '1px solid transparent';
+    cell.innerHTML = `<span class="wc-day" style="color:${pct>0.5?'#0F1A14':'var(--text-dim)'}">${days[d.getDay()]}</span>
+      <span class="wc-num" style="color:${pct>0.5?'#0F1A14':'var(--text)'}">${done}</span>`;
+    grid.appendChild(cell);
+  }
+
+  // Top habits
+  const topEl = document.getElementById('topHabits');
+  topEl.innerHTML = '';
+  const counts = {};
+  for (const h of HABITS) counts[h.id] = 0;
+  const today2 = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today2); d.setDate(today2.getDate()-i);
+    const dd = data[dateKey(d)] || {};
+    for (const h of HABITS) if (dd[h.id]) counts[h.id]++;
+  }
+  const sorted = [...HABITS].sort((a,b) => counts[b.id]-counts[a.id]).slice(0,5);
+  for (const h of sorted) {
+    const pct = Math.round((counts[h.id]/7)*100);
+    const row = document.createElement('div');
+    row.className = 'top-habit-row';
+    row.innerHTML = `
+      <span class="th-emoji">${h.emoji}</span>
+      <div class="th-info">
+        <div class="th-name">${h.name}</div>
+        <div class="th-bar-wrap"><div class="th-bar" style="width:${pct}%"></div></div>
+      </div>
+      <span class="th-pct">${pct}%</span>`;
+    topEl.appendChild(row);
+  }
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabToday').classList.toggle('active', tab==='today');
+  document.getElementById('tabStats').classList.toggle('active', tab==='stats');
+  document.getElementById('habitsView').classList.toggle('hidden', tab!=='today');
+  document.getElementById('quoteCard').style.display = tab==='today'?'':'none';
+  document.getElementById('statsView').classList.toggle('visible', tab==='stats');
+  if (tab==='stats') renderStats();
+}
+
+loadData();
+render();
+</script>
+</body>
+</html>
